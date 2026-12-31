@@ -3,7 +3,7 @@ import type { Exercise, Session, SetEntry, SetValues } from './model'
 import { pastSessions, prefill, programWeek, reducedLoad, suggest, targetFor, type PastSession } from './progression'
 
 const base: Exercise = {
-  id: 'x', name: 'X', kind: 'weighted', perSide: false, range: { min: 5, max: 8 }, increment: 2.5, restSec: 60, archived: false,
+  id: 'x', name: 'X', group: 'lower', kind: 'weighted', perSide: false, range: { min: 5, max: 8 }, increment: 2.5, restSec: 60, archived: false,
 }
 const START = '2027-01-05'
 const ctx = { date: '2027-01-12', programStart: START } // week 2

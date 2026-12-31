@@ -5,7 +5,7 @@ import { longDate } from '../dates'
 import type { Intensity, SetEntry } from '../model'
 import { pastSessions, programWeek, targetFor } from '../progression'
 import { save, setRest } from '../stores'
-import { ConfirmButton } from '../ui'
+import { ConfirmButton, ExerciseOptions } from '../ui'
 import { CardioCard } from './CardioCard'
 import { ExerciseCard } from './ExerciseCard'
 
@@ -94,7 +94,7 @@ export function SessionScreen(p: { date: string; weekday: number; onChoose?: () 
             void save(setSessionExercises(ref, [...snapshot.exerciseIds, x])).then((r) => { if (r.ok) setOpen(x) })
           }}>
             <option value="" disabled>Add an exercise</option>
-            {canAdd.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+            <ExerciseOptions exercises={canAdd} />
           </select>
           <textarea className="text" aria-label="Session notes" placeholder="Session notes" rows={2}
             value={notes ?? session?.notes ?? ''}

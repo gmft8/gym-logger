@@ -1,9 +1,22 @@
 export type Kind = 'weighted' | 'bodyweight' | 'hold' | 'carry' | 'mobility'
 export type Intensity = 'intense' | 'zone2'
 
+export type Group = 'push' | 'pull' | 'lower' | 'core' | 'mobility' | 'other'
+
+/** Display order. 'other' only holds exercises that have not been given a group. */
+export const GROUPS: { value: Group; label: string }[] = [
+  { value: 'push', label: 'Push' },
+  { value: 'pull', label: 'Pull' },
+  { value: 'lower', label: 'Lower body' },
+  { value: 'core', label: 'Core and carries' },
+  { value: 'mobility', label: 'Mobility' },
+  { value: 'other', label: 'No group yet' },
+]
+
 export interface Exercise {
   id: string
   name: string
+  group: Group
   kind: Kind
   perSide: boolean
   /** Reps, seconds (hold, mobility) or metres (carry). */

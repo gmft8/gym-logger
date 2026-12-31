@@ -5,6 +5,7 @@ import { addDays, localDate, longDate, shortDate } from '../dates'
 import { describeSets, num } from '../format'
 import type { Session } from '../model'
 import { exerciseSeries, METRICS, metricsFor, weeklySummary, type Metric } from '../stats'
+import { ExerciseOptions } from '../ui'
 import { LineChart, WeekBars } from './Charts'
 
 const RANGES = [{ days: 90, label: '3 months' }, { days: 365, label: '1 year' }, { days: 0, label: 'All' }]
@@ -52,7 +53,7 @@ export function HistoryScreen({ onOpen }: { onOpen: (s: Session) => void }) {
         {!ex ? <p className="sub">Log your first sets and the chart appears here.</p> : (
           <>
             <select className="btn" aria-label="Exercise" value={ex.id} onChange={(e) => setExId(e.target.value)}>
-              {options.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+              <ExerciseOptions exercises={options} />
             </select>
             <div className="choices" role="group" aria-label="Period">
               {RANGES.map((r) => <button key={r.days} type="button" aria-pressed={range === r.days} onClick={() => setRange(r.days)}>{r.label}</button>)}

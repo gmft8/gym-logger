@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { beep, setRest, useNow, useRest } from './stores'
 import { clock } from './format'
+import { GROUPS, type Exercise } from './model'
 
 const tidy = (n: number) => Math.round(n * 1000) / 1000
 const parse = (s: string) => {
@@ -114,3 +115,19 @@ export function RestBar() {
     </div>
   )
 }
+
+/** Exercises under their group headings, by name, hidden ones last. Empty groups are left out. */
+export const byGroup = (exercises: Exercise[]) =>
+  GROUPS.map((g) => ({
+    ...g,
+    exercises: exercises.filter((e) => e.group === g.value)
+      .sort((a, b) => Number(a.archived) - Number(b.archived) || a.name.localeCompare(b.name)),
+  })).filter((g) => g.exercises.length > 0)
+
+/** The grouped contents of an exercise dropdown. */
+export const ExerciseOptions = ({ exercises }: { exercises: Exercise[] }) =>
+  byGroup(exercises).map((g) => (
+    <optgroup key={g.value} label={g.label}>
+      {g.exercises.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
+    </optgroup>
+  ))

@@ -1,5 +1,6 @@
 import { db, SCHEMA_VERSION } from './db'
-import type { CardioEntry, Exercise, Session, SetEntry } from './model'
+import { withGroup } from './seed'
+import { GROUPS, type CardioEntry, type Exercise, type Session, type SetEntry } from './model'
 
 const TABLES = ['exercises', 'plan', 'sessions', 'sets', 'cardio', 'decisions', 'settings'] as const
 type TableName = (typeof TABLES)[number]
@@ -29,7 +30,8 @@ const isDate = (v: unknown) => str(v) && /^\d{4}-\d{2}-\d{2}$/.test(v as string)
 const CHECKS: Record<TableName, (r: Row) => boolean> = {
   exercises: (r) =>
     str(r.id) && str(r.name) && isObj(r.range) && num(r.range.min) && num(r.range.max) &&
-    ['weighted', 'bodyweight', 'hold', 'carry', 'mobility'].includes(r.kind as string) && num(r.increment) && num(r.restSec),
+    ['weighted', 'bodyweight', 'hold', 'carry', 'mobility'].includes(r.kind as string) && num(r.increment) && num(r.restSec) &&
+    (r.group === undefined || GROUPS.some((g) => g.value === r.group)),
   plan: (r) => num(r.weekday) && str(r.title) && strs(r.exerciseIds),
   sessions: (r) =>
     str(r.id) && isDate(r.date) && num(r.weekday) && num(r.startedAt) && isObj(r.planSnapshot) && strs(r.planSnapshot.exerciseIds),
@@ -66,6 +68,8 @@ export function parseBackup(text: string): Backup {
     data.sets.some((s) => !sessions.has(s.sessionId) || !exercises.has(s.exerciseId)) ||
     data.cardio.some((c) => !sessions.has(c.sessionId))
   ) throw new Error('The backup is damaged: some entries have no session or exercise.')
+  // Older backups are brought up to the current version.
+  data.exercises = data.exercises.map(withGroup)
   return raw as unknown as Backup
 }
 

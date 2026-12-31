@@ -1,4 +1,5 @@
 import 'fake-indexeddb/auto'
+import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { cardioCsv, createBackup, parseBackup, restoreBackup, setsCsv } from './backup'
 import { db, deleteSet, logCardio, logSet, setFinished } from './db'
@@ -56,5 +57,38 @@ describe('backup', () => {
     expect(setsCsv(s, await db.exercises.toArray(), await db.sets.toArray()).split('\r\n')[1])
       .toBe('2027-01-05,Lower body,Squat,1,no,62.5,8,,,3,"felt ""ok"", fine",')
     expect(cardioCsv(s, await db.cardio.toArray()).split('\r\n')[1]).toBe('2027-01-05,Lower body,Bike,zone2,30,,,,,')
+  })
+})
+
+describe('upgrading from version 1', () => {
+  const old = (e: object) => { const { group: _, ...rest } = e as { group?: string }; return rest }
+  const custom = { id: 'mine', name: 'Hip thrust', kind: 'weighted', perSide: false, range: { min: 8, max: 12 }, increment: 2.5, restSec: 90, archived: false }
+
+  it('adds groups on the phone and keeps edits and logged sets', async () => {
+    await logSet(ref, 'squat', { loadKg: 60, reps: 8, rir: 3 })
+    const now = await createBackup()
+    await db.delete()
+    const v1 = new Dexie('gym-logger')
+    v1.version(1).stores({
+      exercises: 'id', plan: 'weekday', sessions: 'id, date', sets: 'id, sessionId, exerciseId',
+      cardio: 'id, sessionId', decisions: 'id, sessionId', settings: 'id',
+    })
+    for (const [t, rows] of Object.entries(now.data))
+      await v1.table(t).bulkAdd(t === 'exercises' ? [...rows.map((e) => ({ ...old(e), increment: 1.25 })), custom] : rows)
+    v1.close()
+    await db.open()
+    expect(await db.exercises.get('bench-press')).toMatchObject({ group: 'push', increment: 1.25 })
+    expect(await db.exercises.get('pull-up')).toMatchObject({ group: 'pull' })
+    expect(await db.exercises.get('mine')).toEqual({ ...custom, group: 'other' })
+    expect(await db.sets.toArray()).toEqual(now.data.sets)
+    expect(await db.sessions.toArray()).toEqual(now.data.sessions)
+  })
+
+  it('restores a version 1 backup', async () => {
+    const b = await createBackup()
+    const v1 = { ...b, schemaVersion: 1, data: { ...b.data, exercises: [...b.data.exercises.map(old), custom] } }
+    await restoreBackup(parseBackup(JSON.stringify(v1)))
+    expect((await db.exercises.get('squat'))?.group).toBe('lower')
+    expect((await db.exercises.get('mine'))?.group).toBe('other')
   })
 })

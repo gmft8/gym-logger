@@ -8,13 +8,15 @@ import { clearSaveError, save, useNow, useSaveError } from './stores'
 import { RestBar } from './ui'
 import { SessionScreen } from './screens/SessionScreen'
 import { PlanScreen } from './screens/PlanScreen'
+import { ExercisesScreen } from './screens/ExercisesScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
 import { backupAge, DataScreen } from './screens/DataScreen'
 
-type Tab = 'today' | 'plan' | 'history' | 'data'
+type Tab = 'today' | 'plan' | 'exercises' | 'history' | 'data'
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: 'today', label: 'Today', icon: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12' },
   { id: 'plan', label: 'Plan', icon: 'M4 6h16M4 12h16M4 18h10' },
+  { id: 'exercises', label: 'Exercises', icon: 'M4 5h5v5H4zM4 14h5v5H4zM13 7.5h7M13 16.5h7' },
   { id: 'history', label: 'History', icon: 'M4 19V5M4 19h16M8 15l4-5 3 3 5-7' },
   { id: 'data', label: 'Data', icon: 'M12 4v11M8 11l4 4 4-4M4 19h16' },
 ]
@@ -106,6 +108,7 @@ export function App() {
           <button type="button" className="pill" onClick={() => updateServiceWorker(true)}>Update</button></div>}
         {tab === 'today' && <Today onData={() => go('data')} />}
         {tab === 'plan' && <PlanScreen />}
+        {tab === 'exercises' && <ExercisesScreen />}
         {tab === 'history' && (past
           ? <SessionScreen date={past.date} weekday={past.weekday} onBack={() => setPast(null)} />
           : <HistoryScreen onOpen={(s) => { setPast(s); window.scrollTo(0, 0) }} />)}

@@ -2,9 +2,9 @@ import Dexie, { type EntityTable } from 'dexie'
 import type {
   CardioEntry, CardioValues, Decision, Exercise, PlanDay, PlanSnapshot, Session, SetEntry, SetValues, Settings,
 } from './model'
-import { EXERCISES, PLAN } from './seed'
+import { EXERCISES, PLAN, withGroup } from './seed'
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 
 class GymDb extends Dexie {
   exercises!: EntityTable<Exercise, 'id'>
@@ -18,7 +18,7 @@ class GymDb extends Dexie {
   constructor() {
     // 'strict' waits for the data to reach disk before a set counts as saved.
     super('gym-logger', { chromeTransactionDurability: 'strict' })
-    this.version(SCHEMA_VERSION).stores({
+    this.version(1).stores({
       exercises: 'id',
       plan: 'weekday',
       sessions: 'id, date',
@@ -27,6 +27,9 @@ class GymDb extends Dexie {
       decisions: 'id, sessionId',
       settings: 'id',
     })
+    // Version 2: exercises have a group.
+    this.version(2).stores({}).upgrade((tx) =>
+      tx.table('exercises').toCollection().modify((e, ref) => { ref.value = withGroup(e) }))
     this.on('populate', (tx) => {
       tx.table('exercises').bulkAdd(EXERCISES)
       tx.table('plan').bulkAdd(PLAN)
