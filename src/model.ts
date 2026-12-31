@@ -108,6 +108,8 @@ export interface Settings {
   programStart?: string
   bodyweightKg?: number
   lastBackupAt?: number
+  /** Finished sessions a week needs to count towards the streak. */
+  weeklyGoal?: number
 }
 
 export const measureOf = (kind: Kind): 'reps' | 'seconds' | 'metres' =>

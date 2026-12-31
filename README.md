@@ -15,6 +15,7 @@ npm run preview  # serve the build (the service worker only runs here, not in de
 | File | What it holds |
 |---|---|
 | `src/progression.ts` | All progression rules, as pure functions. Tests are in `progression.test.ts` |
+| `src/awards.ts` | Streak and medal rules, as pure functions. Tests are in `awards.test.ts` |
 | `src/seed.ts` | Starting exercises, ranges, load steps and weekly plan (first launch only; afterwards edit in the app) |
 | `src/model.ts`, `src/db.ts` | Data model and every write |
 | `src/backup.ts` | JSON backup and restore, CSV export |

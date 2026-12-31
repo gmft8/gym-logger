@@ -40,7 +40,8 @@ const CHECKS: Record<TableName, (r: Row) => boolean> = {
     [r.loadKg, r.reps, r.seconds, r.metres, r.rir].every(optNum),
   cardio: (r) => str(r.id) && str(r.sessionId) && str(r.type) && num(r.durationSec),
   decisions: (r) => str(r.id) && str(r.sessionId) && str(r.exerciseId) && str(r.reason),
-  settings: (r) => r.id === 'settings' && (r.programStart === undefined || isDate(r.programStart)),
+  settings: (r) => r.id === 'settings' && (r.programStart === undefined || isDate(r.programStart)) &&
+    (r.weeklyGoal === undefined || (Number.isInteger(r.weeklyGoal) && (r.weeklyGoal as number) >= 1 && (r.weeklyGoal as number) <= 7)),
 }
 
 /** Throws a readable error unless the text is a complete, usable backup. */

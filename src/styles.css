@@ -155,3 +155,28 @@ nav svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-wi
 summary { min-height: 44px; display: flex; align-items: center; color: var(--accent); font-weight: 600; cursor: pointer; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { text-align: left; padding: 8px 8px 8px 0; border-top: 1px solid var(--line); vertical-align: top; }
+
+:root { --flame: #c2470c; }
+@media (prefers-color-scheme: dark) { :root { --flame: #ff9450; } }
+.flame { width: 60px; height: 60px; fill: var(--line); flex: none; }
+.flame.lit { fill: var(--flame); }
+.pips { display: flex; gap: 6px; }
+.pips span { flex: 1; height: 14px; border-radius: 7px; background: var(--sunk); }
+.pips .on { background: var(--flame); }
+.medals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; }
+.medals button { position: relative; display: grid; justify-items: center; align-content: start; gap: 2px; padding: 6px 2px; border-radius: 12px; line-height: 1.25; }
+.medals button[aria-expanded='true'] { background: var(--sunk); }
+.medals b { font-size: 15px; font-weight: 650; }
+.medals .sub { font-size: 14px; }
+.meter { width: 80%; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 4px 0 2px; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+.new { position: absolute; top: 2px; right: 2px; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 700; background: var(--accent); color: var(--on-accent); }
+.medal { width: 60px; height: 68px; margin-bottom: 4px; --metal: var(--sunk); --mark: var(--muted); --ribbon: var(--line); }
+.medal.bronze { --metal: #cd8b57; } .medal.silver { --metal: #b9c2c7; } .medal.gold { --metal: #e6b93a; } .medal.platinum { --metal: #a5dce6; }
+.medal:not(.locked) { --mark: #1d211f; --ribbon: var(--accent); }
+.medal .ribbon { fill: var(--ribbon); }
+.medal .disc { fill: var(--metal); }
+.medal .rim { fill: none; stroke: var(--mark); stroke-width: 1.5; opacity: .35; }
+.medal .glyph { fill: none; stroke: var(--mark); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.medal .glyph.solid { fill: var(--mark); stroke-width: 1; }
+.suggest li { min-height: 30px; }

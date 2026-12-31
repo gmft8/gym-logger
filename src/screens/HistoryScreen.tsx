@@ -1,21 +1,23 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
+import { DEFAULT_WEEKLY_GOAL, medals, streak } from '../awards'
 import { db } from '../db'
 import { addDays, localDate, longDate, shortDate } from '../dates'
 import { describeSets, num } from '../format'
 import type { Session } from '../model'
 import { exerciseSeries, METRICS, metricsFor, weeklySummary, type Metric } from '../stats'
 import { ExerciseOptions } from '../ui'
+import { MedalPanel, StreakPanel } from './Awards'
 import { LineChart, WeekBars } from './Charts'
 
 const RANGES = [{ days: 90, label: '3 months' }, { days: 365, label: '1 year' }, { days: 0, label: 'All' }]
 
 export function HistoryScreen({ onOpen }: { onOpen: (s: Session) => void }) {
   const data = useLiveQuery(async () => {
-    const [sessions, sets, cardio, exercises, plan] = await Promise.all([
-      db.sessions.toArray(), db.sets.toArray(), db.cardio.toArray(), db.exercises.toArray(), db.plan.toArray(),
+    const [sessions, sets, cardio, exercises, plan, settings] = await Promise.all([
+      db.sessions.toArray(), db.sets.toArray(), db.cardio.toArray(), db.exercises.toArray(), db.plan.toArray(), db.settings.get('settings'),
     ])
-    return { sessions, sets, cardio, exercises, plan }
+    return { sessions, sets, cardio, exercises, plan, settings }
   })
   const [exId, setExId] = useState('')
   const [metric, setMetric] = useState<Metric | null>(null)
@@ -25,6 +27,7 @@ export function HistoryScreen({ onOpen }: { onOpen: (s: Session) => void }) {
 
   const today = localDate()
   const planned = data.plan.filter((d) => !d.isRest).length
+  const goal = data.settings?.weeklyGoal ?? DEFAULT_WEEKLY_GOAL
   const weeks = weeklySummary(data.sessions, data.sets, data.cardio, today, 12)
   const now = weeks.at(-1)!
   const recent = [...data.sessions].sort((a, b) => (a.date === b.date ? b.startedAt - a.startedAt : a.date < b.date ? 1 : -1))
@@ -40,6 +43,8 @@ export function HistoryScreen({ onOpen }: { onOpen: (s: Session) => void }) {
   return (
     <>
       <header className="top"><h1>History</h1></header>
+      <StreakPanel streak={streak(data.sessions, goal, today)} />
+      <MedalPanel medals={medals({ ...data, goal, planned, today })} today={today} />
       <section className="panel">
         <h2>This week</h2>
         <p className="hero">{now.completed} <span>of {planned} sessions completed</span></p>
