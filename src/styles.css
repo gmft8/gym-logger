@@ -180,3 +180,28 @@ th, td { text-align: left; padding: 8px 8px 8px 0; border-top: 1px solid var(--l
 .medal .glyph { fill: none; stroke: var(--mark); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .medal .glyph.solid { fill: var(--mark); stroke-width: 1; }
 .suggest li { min-height: 30px; }
+
+.shape { display: flex; align-items: flex-end; gap: 1px; height: 52px; margin: 4px 0; }
+.shape i { flex: 1 1 0; min-width: 0; background: var(--muted); opacity: .45; border-radius: 2px 2px 0 0; }
+.shape .hard, .shape .steady { background: var(--flame); opacity: 1; }
+.shape .moderate { background: var(--flame); opacity: .55; }
+.cardio-weeks { padding: 10px 0; display: grid; gap: 2px; }
+.interval {
+  position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; gap: 14px;
+  padding: calc(env(safe-area-inset-top) + 18px) 18px calc(env(safe-area-inset-bottom) + 18px);
+  background: #16322a; color: #fff; transition: background .3s;
+}
+.interval.work { background: #a83a06; }
+.interval-top { display: flex; justify-content: space-between; font-weight: 600; font-variant-numeric: tabular-nums; }
+.interval-bar { height: 10px; border-radius: 5px; background: rgb(255 255 255 / .25); overflow: hidden; }
+.interval-bar i { display: block; height: 100%; background: #fff; }
+.interval-main { flex: 1; display: grid; align-content: center; justify-items: center; gap: 6px; text-align: center; }
+.interval-main h1 { font-size: 42px; }
+.interval-clock { font-size: min(34vw, 170px); font-weight: 700; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.interval-effort { font-size: 21px; font-weight: 600; }
+.interval-next { font-size: 18px; }
+.interval-buttons { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 10px; }
+.interval-buttons.two { grid-template-columns: 1fr 1fr; }
+.interval-buttons button { min-height: 72px; border-radius: 14px; font-size: 20px; font-weight: 650; border: 2px solid #fff; }
+.interval-buttons .solid { background: #fff; color: #14201b; }
+@media (prefers-reduced-motion: reduce) { .interval { transition: none; } }

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { db } from '../db'
+import { PLAN_WEEKS, planPosition, workoutFor } from '../cardioPlan'
+import { db, updateSettings } from '../db'
 import { DAY_NAMES } from '../dates'
-import type { Exercise, Intensity, PlanDay } from '../model'
+import type { CardioEntry, Exercise, Intensity, PlanDay } from '../model'
 import { save } from '../stores'
 import { Choices, ExerciseOptions } from '../ui'
 
@@ -53,8 +54,37 @@ function DayEditor({ day, exercises, onBack }: { day: PlanDay; exercises: Exerci
   )
 }
 
+function CardioPlanPanel({ entries, chosen }: { entries: CardioEntry[]; chosen?: { week: number; since: number } }) {
+  const { week, done } = planPosition(entries, chosen)
+  const rows = Array.from({ length: PLAN_WEEKS / 2 }, (_, i) => i * 2 + 1)
+  return (
+    <section className="panel">
+      <h2>Cardio plan</h2>
+      <p className="sub">For your intense cardio days. You move on once both sessions of a week are logged{done.length ? '; one is done this week' : ''}.</p>
+      <label className="field"><span className="field-label">You are in</span>
+        <select className="btn" value={week} onChange={(e) => save(updateSettings({ cardioPlan: { week: Number(e.target.value), since: Date.now() } }))}>
+          {Array.from({ length: PLAN_WEEKS }, (_, i) => <option key={i} value={i + 1}>Week {i + 1} of {PLAN_WEEKS}</option>)}
+        </select></label>
+      <ul className="list">
+        {rows.map((w) => {
+          const [a, b] = [workoutFor(w, 'machine'), workoutFor(w, 'bike')]
+          const now = week === w || week === w + 1
+          return (
+            <li key={w} className="cardio-weeks">
+              <div className="row between"><b>Weeks {w}–{w + 1}</b><span className={`count ${now ? 'done' : ''}`}>{now ? 'Now, ' : ''}{a.minutes} min</span></div>
+              <span className="sub">{a.machine}: {a.title}</span>
+              <span className="sub">{b.machine}: {b.title}</span>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}
+
 export function PlanScreen() {
-  const data = useLiveQuery(async () => ({ plan: await db.plan.orderBy('weekday').toArray(), exercises: await db.exercises.toArray() }))
+  const data = useLiveQuery(async () => ({ plan: await db.plan.orderBy('weekday').toArray(), exercises: await db.exercises.toArray(),
+    cardio: await db.cardio.toArray(), settings: await db.settings.get('settings') }))
   const [day, setDay] = useState<number | null>(null)
   if (!data) return null
   const back = () => { setDay(null); window.scrollTo(0, 0) }
@@ -77,6 +107,7 @@ export function PlanScreen() {
           ))}
         </ul>
       </section>
+      {data.plan.some((d) => !d.isRest && d.cardio === 'intense') && <CardioPlanPanel entries={data.cardio} chosen={data.settings?.cardioPlan} />}
     </>
   )
 }

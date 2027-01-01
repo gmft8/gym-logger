@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import type { CardioSlot } from './model'
 
 function store<T>(initial: T) {
   let value = initial
@@ -53,23 +54,52 @@ export function unlockAudio() {
     void audio.resume()
   } catch { /* no sound available */ }
 }
-export function beep() {
+export function beep(hz = 880, times = 3, length = 0.2) {
   if (!audio || audio.state !== 'running') return
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < times; i++) {
     const osc = audio.createOscillator()
     const gain = audio.createGain()
-    const t = audio.currentTime + i * 0.25
-    osc.frequency.value = 880
+    const t = audio.currentTime + i * (length + 0.05)
+    osc.frequency.value = hz
     gain.gain.setValueAtTime(0.4, t)
-    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.2)
+    gain.gain.exponentialRampToValueAtTime(0.001, t + length)
     osc.connect(gain).connect(audio.destination)
     osc.start(t)
-    osc.stop(t + 0.2)
+    osc.stop(t + length)
   }
 }
 export function startRest(seconds: number, label: string) {
   if (seconds > 0) setRest({ endsAt: Date.now() + seconds * 1000, label })
 }
+
+// --- Interval timer: like the rest timer, it is worked out from its start time
+export interface Run {
+  sessionId: string
+  week: number
+  slot: CardioSlot
+  startedAt: number
+  pausedAt?: number
+  skippedSec: number
+  /** Time actually trained, once finished. Kept until the cardio is logged. */
+  endedSec?: number
+}
+const RUN_KEY = 'interval-timer'
+const readRun = (): Run | null => {
+  try {
+    const r = JSON.parse(localStorage.getItem(RUN_KEY) ?? 'null') as Run | null
+    return r && Date.now() - r.startedAt < 4 * 3_600_000 ? r : null
+  } catch { return null }
+}
+const runStore = store<Run | null>(readRun())
+export const useRun = () => useStore(runStore)
+export const setRun = (r: Run | null) => {
+  try {
+    if (r) localStorage.setItem(RUN_KEY, JSON.stringify(r))
+    else localStorage.removeItem(RUN_KEY)
+  } catch { /* the timer still runs in memory */ }
+  runStore.set(r)
+}
+export const elapsedOf = (r: Run, now: number) => Math.max(0, ((r.pausedAt ?? now) - r.startedAt) / 1000)
 
 /** Current time, refreshed while `active` and whenever the app comes back to the front. */
 export function useNow(active: boolean, everyMs = 250) {

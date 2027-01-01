@@ -73,6 +73,9 @@ export interface SetEntry extends SetValues {
   completedAt: number
 }
 
+/** The plan's two weekly sessions: treadmill or StairMaster, and bike. */
+export type CardioSlot = 'machine' | 'bike'
+
 export interface CardioValues {
   type: string
   intensity: Intensity
@@ -81,6 +84,8 @@ export interface CardioValues {
   avgHr?: number
   effort?: number
   notes?: string
+  /** Set when this was a session from the 12-week cardio plan. */
+  plan?: { week: number; slot: CardioSlot }
 }
 
 export interface CardioEntry extends CardioValues {
@@ -110,6 +115,8 @@ export interface Settings {
   lastBackupAt?: number
   /** Finished sessions a week needs to count towards the streak. */
   weeklyGoal?: number
+  /** Cardio plan week chosen by hand, and when. */
+  cardioPlan?: { week: number; since: number }
 }
 
 export const measureOf = (kind: Kind): 'reps' | 'seconds' | 'metres' =>

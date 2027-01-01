@@ -73,21 +73,10 @@ export function ConfirmButton(p: { label: string; confirm: string; onConfirm: ()
   )
 }
 
-export function RestBar() {
-  const rest = useRest()
-  const now = useNow(rest !== null)
-  const wasRunning = useRef(false)
-  const left = rest ? (rest.endsAt - now) / 1000 : 0
-  const running = rest !== null && left > 0
-
+/** Keeps the screen on while active, where the phone allows it. */
+export function useWakeLock(active: boolean) {
   useEffect(() => {
-    if (wasRunning.current && !running && rest && left > -2) beep()
-    wasRunning.current = running
-  }, [running, rest, left])
-
-  // Keep the screen on during a rest where the phone allows it.
-  useEffect(() => {
-    if (!running) return
+    if (!active) return
     let lock: WakeLockSentinel | undefined
     let stopped = false
     const request = async () => {
@@ -101,7 +90,22 @@ export function RestBar() {
     void request()
     document.addEventListener('visibilitychange', onVisible)
     return () => { stopped = true; document.removeEventListener('visibilitychange', onVisible); void lock?.release() }
-  }, [running])
+  }, [active])
+}
+
+export function RestBar() {
+  const rest = useRest()
+  const now = useNow(rest !== null)
+  const wasRunning = useRef(false)
+  const left = rest ? (rest.endsAt - now) / 1000 : 0
+  const running = rest !== null && left > 0
+
+  useEffect(() => {
+    if (wasRunning.current && !running && rest && left > -2) beep()
+    wasRunning.current = running
+  }, [running, rest, left])
+
+  useWakeLock(running)
 
   if (!rest) return null
   return (

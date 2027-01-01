@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, deleteSession, setFinished, setSessionExercises, setSessionNotes, type SessionRef } from '../db'
+import { planPosition, slotFor } from '../cardioPlan'
 import { longDate } from '../dates'
 import type { Intensity, SetEntry } from '../model'
 import { pastSessions, programWeek, targetFor } from '../progression'
@@ -12,16 +13,17 @@ import { ExerciseCard } from './ExerciseCard'
 export function SessionScreen(p: { date: string; weekday: number; onChoose?: () => void; onBack?: () => void }) {
   const id = `${p.date}-${p.weekday}`
   const data = useLiveQuery(async () => {
-    const [session, day, exercises, settings, sessions] = await Promise.all([
-      db.sessions.get(id), db.plan.get(p.weekday), db.exercises.toArray(), db.settings.get('settings'), db.sessions.toArray(),
+    const [session, days, exercises, settings, sessions] = await Promise.all([
+      db.sessions.get(id), db.plan.toArray(), db.exercises.toArray(), db.settings.get('settings'), db.sessions.toArray(),
     ])
+    const day = days.find((d) => d.weekday === p.weekday)
     const snapshot = session?.planSnapshot ?? { title: day?.title ?? '', exerciseIds: day?.exerciseIds ?? [], cardio: day?.cardio }
     const [sets, cardio, decisions] = await Promise.all([
       db.sets.where('exerciseId').anyOf(snapshot.exerciseIds).toArray(),
       db.cardio.toArray(),
       db.decisions.where('sessionId').equals(id).toArray(),
     ])
-    return { id, session, snapshot, isRest: !session && !!day?.isRest, exercises, settings, sessions, sets, cardio, decisions }
+    return { id, session, snapshot, isRest: !session && !!day?.isRest, days, exercises, settings, sessions, sets, cardio, decisions }
   }, [id, p.weekday])
 
   const [open, setOpen] = useState<string | null | undefined>(undefined)
@@ -51,6 +53,7 @@ export function SessionScreen(p: { date: string; weekday: number; onChoose?: () 
   const previousCardio = (i: Intensity) => data.cardio
     .flatMap((entry) => { const s = before(entry.sessionId); return s && entry.intensity === i ? [{ date: s.date, entry }] : [] })
     .sort((a, b) => (a.date === b.date ? a.entry.completedAt - b.entry.completedAt : a.date < b.date ? -1 : 1)).at(-1)
+  const position = planPosition(data.cardio, settings?.cardioPlan)
   const canAdd = data.exercises.filter((e) => !e.archived && !snapshot.exerciseIds.includes(e.id))
 
   return (
@@ -84,7 +87,8 @@ export function SessionScreen(p: { date: string; weekday: number; onChoose?: () 
       ))}
       {intensities.map((i) => (
         <CardioCard key={`${id}:${i}`} intensity={i} sessionRef={ref} entries={myCardio.filter((c) => c.intensity === i)}
-          previous={previousCardio(i)} open={current === i} onToggle={() => setOpen(current === i ? null : i)} />
+          previous={previousCardio(i)}
+          plan={i === 'intense' ? { week: position.week, slot: slotFor(p.weekday, data.days, position.done) } : undefined} open={current === i} onToggle={() => setOpen(current === i ? null : i)} />
       ))}
 
       {!data.isRest && (

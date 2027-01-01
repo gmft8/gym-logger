@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { cardioCsv, createBackup, parseBackup, restoreBackup, setsCsv } from './backup'
-import { db, deleteSet, logCardio, logSet, setFinished } from './db'
+import { db, deleteSet, logCardio, logSet, setFinished, updateSettings } from './db'
 
 const ref = { date: '2027-01-05', weekday: 2, snapshot: { title: 'Lower body', exerciseIds: ['squat'], cardio: 'zone2' as const } }
 
@@ -28,7 +28,8 @@ describe('saving', () => {
 describe('backup', () => {
   it('restores exactly what was exported', async () => {
     await logSet(ref, 'squat', { loadKg: 62.5, reps: 8, rir: 3, notes: 'été, "good"' })
-    await logCardio(ref, { type: 'Bike', intensity: 'zone2', durationSec: 1800, avgHr: 128 })
+    await logCardio(ref, { type: 'Bike', intensity: 'zone2', durationSec: 1800, avgHr: 128, plan: { week: 3, slot: 'bike' } })
+    await updateSettings({ cardioPlan: { week: 3, since: 5 } })
     await setFinished('2027-01-05-2', true)
     const before = await createBackup(123)
     const text = JSON.stringify(before)

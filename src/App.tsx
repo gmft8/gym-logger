@@ -4,9 +4,10 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 import { db, setFinished } from './db'
 import { addDays, DAY_NAMES, localDate, longDate, weekdayOf } from './dates'
 import type { Session } from './model'
-import { clearSaveError, save, useNow, useSaveError } from './stores'
+import { clearSaveError, save, useNow, useRun, useSaveError } from './stores'
 import { RestBar } from './ui'
 import { SessionScreen } from './screens/SessionScreen'
+import { IntervalTimer } from './screens/IntervalTimer'
 import { PlanScreen } from './screens/PlanScreen'
 import { ExercisesScreen } from './screens/ExercisesScreen'
 import { HistoryScreen } from './screens/HistoryScreen'
@@ -28,6 +29,7 @@ function Today({ onData }: { onData: () => void }) {
   const now = useNow(true, 60_000)
   const today = localDate(new Date(now))
   const [chosen, setChosen] = useState<{ on: string; date: string; weekday: number } | null>(null)
+  const run = useRun()
   const [picking, setPicking] = useState(false)
   const data = useLiveQuery(async () => {
     const [recent, plan, settings, first, sets, cardio] = await Promise.all([
@@ -42,7 +44,9 @@ function Today({ onData }: { onData: () => void }) {
   // A session that runs past midnight stays open; otherwise today's latest one, then today's plan.
   const active = latest(data.recent.filter((s) => !s.finishedAt && s.date <= today && now - s.startedAt < TWELVE_HOURS))
     ?? latest(data.recent.filter((s) => s.date === today))
-  const current = chosen?.on === today ? chosen : active ?? { date: today, weekday: weekdayOf(today) }
+  // A workout being timed isn't saved yet, so after a reload the timer says which session it belongs to.
+  const timed = run && run.sessionId.startsWith(today) ? { date: today, weekday: Number(run.sessionId.slice(-1)) } : undefined
+  const current = chosen?.on === today ? chosen : timed ?? active ?? { date: today, weekday: weekdayOf(today) }
   const unfinished = data.recent.filter((s) => !s.finishedAt && s.date < today && data.logged.has(s.id) && !(s.date === current.date && s.weekday === current.weekday))
   const age = backupAge(data.settings?.lastBackupAt ?? data.first?.startedAt, now)
 
@@ -114,6 +118,7 @@ export function App() {
           : <HistoryScreen onOpen={(s) => { setPast(s); window.scrollTo(0, 0) }} />)}
         {tab === 'data' && <DataScreen />}
       </main>
+      <IntervalTimer />
       <div className="dock" ref={dock}>
         {error && <div className="save-error" role="alert"><span className="grow">{error}</span><button type="button" onClick={clearSaveError}>OK</button></div>}
         <RestBar />

@@ -1,4 +1,5 @@
 import { db, SCHEMA_VERSION } from './db'
+import { PLAN_WEEKS } from './cardioPlan'
 import { withGroup } from './seed'
 import { GROUPS, type CardioEntry, type Exercise, type Session, type SetEntry } from './model'
 
@@ -25,6 +26,7 @@ const str = (v: unknown) => typeof v === 'string'
 const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v)
 const optNum = (v: unknown) => v === undefined || num(v)
 const strs = (v: unknown) => Array.isArray(v) && v.every(str)
+const isWeek = (v: unknown) => Number.isInteger(v) && (v as number) >= 1 && (v as number) <= PLAN_WEEKS
 const isDate = (v: unknown) => str(v) && /^\d{4}-\d{2}-\d{2}$/.test(v as string)
 
 const CHECKS: Record<TableName, (r: Row) => boolean> = {
@@ -38,10 +40,13 @@ const CHECKS: Record<TableName, (r: Row) => boolean> = {
   sets: (r) =>
     str(r.id) && str(r.sessionId) && str(r.exerciseId) && num(r.order) &&
     [r.loadKg, r.reps, r.seconds, r.metres, r.rir].every(optNum),
-  cardio: (r) => str(r.id) && str(r.sessionId) && str(r.type) && num(r.durationSec),
+  cardio: (r) =>
+    str(r.id) && str(r.sessionId) && str(r.type) && num(r.durationSec) &&
+    (r.plan === undefined || (isObj(r.plan) && isWeek(r.plan.week) && ['machine', 'bike'].includes(r.plan.slot as string))),
   decisions: (r) => str(r.id) && str(r.sessionId) && str(r.exerciseId) && str(r.reason),
   settings: (r) => r.id === 'settings' && (r.programStart === undefined || isDate(r.programStart)) &&
-    (r.weeklyGoal === undefined || (Number.isInteger(r.weeklyGoal) && (r.weeklyGoal as number) >= 1 && (r.weeklyGoal as number) <= 7)),
+    (r.weeklyGoal === undefined || (Number.isInteger(r.weeklyGoal) && (r.weeklyGoal as number) >= 1 && (r.weeklyGoal as number) <= 7)) &&
+    (r.cardioPlan === undefined || (isObj(r.cardioPlan) && isWeek(r.cardioPlan.week) && num(r.cardioPlan.since))),
 }
 
 /** Throws a readable error unless the text is a complete, usable backup. */
