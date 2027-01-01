@@ -58,10 +58,6 @@ function Today({ chosen, setChosen, onData, onOpen }: { chosen: Chosen; setChose
   return (
     <>
       {isIos && !installed && <p className="banner">Add this app to your Home Screen before you log anything (Share, then Add to Home Screen). The installed app keeps its own data, separate from Safari.</p>}
-      {!data.first && (
-        <div className="banner row"><span className="grow">New phone, or reinstalled? You can restore a backup.</span>
-          <button type="button" className="pill" onClick={onData}>Restore</button></div>
-      )}
       {unfinished.map((s) => (
         <div key={s.id} className="banner row">
           <button type="button" className="grow open" onClick={() => onOpen(s)}>{s.planSnapshot.title} on {longDate(s.date)} isn't finished. <u>Open</u></button>
