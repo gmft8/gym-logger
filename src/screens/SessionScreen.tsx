@@ -4,7 +4,8 @@ import { db, deleteSession, setFinished, setSessionExercises, setSessionNotes, t
 import { planPosition, slotFor } from '../cardioPlan'
 import { localDate, longDate } from '../dates'
 import type { Intensity, SetEntry } from '../model'
-import { pastSessions, programWeek, targetFor } from '../progression'
+import { blockOf, programWeek, targetFor, weekInRound, weekOfPast } from '../liftPlan'
+import { pastSessions } from '../progression'
 import { save, setRest } from '../stores'
 import { ConfirmButton, ExerciseOptions } from '../ui'
 import { nextOpen, nextPlanned, notDone, weekDays } from '../week'
@@ -42,8 +43,10 @@ export function SessionScreen(p: {
   if (!data || data.id !== id) return null
   const { session, snapshot, settings, sessions } = data
   const ref: SessionRef = { date: p.date, weekday: p.weekday, snapshot }
-  const context = { date: p.date, programStart: settings?.programStart, bodyweightKg: settings?.bodyweightKg }
-  const week = programWeek(settings?.programStart, p.date)
+  // A session keeps the week it was started in, even if you change the plan afterwards.
+  const week = session ? weekOfPast(session.programWeek, settings?.programStart, p.date) : programWeek(settings?.programStart, p.date)
+  const context = { date: p.date, week, programStart: settings?.programStart, bodyweightKg: settings?.bodyweightKg }
+  const block = blockOf(week).block
   const target = targetFor(week)
   const list = snapshot.exerciseIds.flatMap((x) => data.exercises.find((e) => e.id === x) ?? [])
   const mine = (exId: string) => data.sets.filter((s) => s.sessionId === id && s.exerciseId === exId).sort((a, b) => a.order - b.order)
@@ -79,7 +82,7 @@ export function SessionScreen(p: {
     <>
       <header className="top">
         {p.onBack && <button type="button" className="link back" onClick={p.onBack}>‹ History</button>}
-        <p className="eyebrow">{longDate(p.date)}{!data.isRest && list.length > 0 && `, week ${week}`}</p>
+        <p className="eyebrow">{longDate(p.date)}{!data.isRest && list.length > 0 && `, week ${weekInRound(week)}${block === 'light' ? ', light' : block === 'heavy' ? ', heavier' : ''}`}</p>
         <div className="row between">
           <h1>{snapshot.title}</h1>
           {p.onChoose && <button type="button" className="pill" onClick={p.onChoose}>Change</button>}

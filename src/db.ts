@@ -2,6 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 import type {
   CardioEntry, CardioValues, Decision, Exercise, PlanDay, PlanSnapshot, Session, SetEntry, SetValues, Settings,
 } from './model'
+import { programWeek } from './liftPlan'
 import { EXERCISES, PLAN, withGroup } from './seed'
 
 export const SCHEMA_VERSION = 2
@@ -52,12 +53,14 @@ export const sessionIdOf = (r: { date: string; weekday: number }) => `${r.date}-
 export const newId = () =>
   Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
 
-/** Call inside a transaction that includes sessions. */
+/** Call inside a transaction that includes sessions and settings. */
 async function ensureSession(ref: SessionRef): Promise<string> {
   const id = sessionIdOf(ref)
   if (!(await db.sessions.get(id))) {
+    const start = (await db.settings.get('settings'))?.programStart
     await db.sessions.add({
       id, date: ref.date, weekday: ref.weekday, startedAt: Date.now(), notes: '', planSnapshot: ref.snapshot,
+      programWeek: programWeek(start, ref.date),
     })
   }
   return id
@@ -115,14 +118,14 @@ export const logCardio = (ref: SessionRef, values: CardioValues) =>
   })
 
 export const setSessionExercises = (ref: SessionRef, exerciseIds: string[]) =>
-  db.transaction('rw', db.sessions, async () => {
+  db.transaction('rw', db.sessions, db.settings, async () => {
     const id = await ensureSession(ref)
     const s = (await db.sessions.get(id))!
     await db.sessions.put({ ...s, planSnapshot: { ...s.planSnapshot, exerciseIds } })
   })
 
 export const setSessionNotes = (ref: SessionRef, notes: string) =>
-  db.transaction('rw', db.sessions, async () => {
+  db.transaction('rw', db.sessions, db.settings, async () => {
     const id = await ensureSession(ref)
     await db.sessions.update(id, { notes })
   })

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import Dexie from 'dexie'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { cardioCsv, createBackup, parseBackup, restoreBackup, setsCsv } from './backup'
-import { db, deleteSet, logCardio, logSet, setFinished, updateSettings } from './db'
+import { db, deleteSet, logCardio, logSet, setFinished, setSessionNotes, updateSettings } from './db'
 
 const ref = { date: '2027-01-05', weekday: 2, snapshot: { title: 'Lower body', exerciseIds: ['squat'], cardio: 'zone2' as const } }
 
@@ -14,6 +14,20 @@ describe('saving', () => {
     expect(await db.sessions.count()).toBe(1)
     expect((await db.sets.toArray()).map((s) => s.order).sort()).toEqual([1, 2])
     expect((await db.settings.get('settings'))?.programStart).toBe('2027-01-05')
+  })
+  it('remembers the plan week a session was started in', async () => {
+    await updateSettings({ programStart: '2026-11-10' })
+    await logSet(ref, 'squat', { loadKg: 60, reps: 5 })
+    await updateSettings({ programStart: '2027-01-05' })
+    expect((await db.sessions.toArray())[0].programWeek).toBe(9)
+    const b = await createBackup()
+    expect(() => parseBackup(JSON.stringify(b))).not.toThrow()
+    b.data.sessions[0].programWeek = 'x'
+    expect(() => parseBackup(JSON.stringify(b))).toThrow('damaged')
+  })
+  it('can save notes before the first set', async () => {
+    await setSessionNotes(ref, 'hello')
+    expect((await db.sessions.toArray())[0]).toMatchObject({ notes: 'hello', programWeek: 1 })
   })
   it('records what was suggested and chosen, and forgets it with the set', async () => {
     await logSet(ref, 'squat', { loadKg: 20, reps: 8, warmup: true }, { action: 'increase', suggestedLoad: 62.5, reason: 'r' })

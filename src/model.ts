@@ -25,6 +25,8 @@ export interface Exercise {
   increment: number
   restSec: number
   archived: boolean
+  /** Heavier sets of fewer reps in weeks 9-11. Not set: the built-in list of main lifts decides. */
+  heavy?: boolean
 }
 
 export interface PlanDay {
@@ -51,6 +53,8 @@ export interface Session {
   finishedAt?: number
   notes: string
   planSnapshot: PlanSnapshot
+  /** Week of the weights plan when the session was started, counting on past 12. */
+  programWeek?: number
 }
 
 /** What you type for one set. */
@@ -94,7 +98,7 @@ export interface CardioEntry extends CardioValues {
   completedAt: number
 }
 
-export type Action = 'start' | 'increase' | 'repeat' | 'reduce'
+export type Action = 'start' | 'increase' | 'repeat' | 'reduce' | 'light'
 
 /** The suggestion you were shown and the load you actually chose. */
 export interface Decision {

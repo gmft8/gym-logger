@@ -4,7 +4,7 @@ import { cardioCsv, createBackup, parseBackup, restoreBackup, setsCsv, shareFile
 import { db, updateSettings } from '../db'
 import { localDate, longDate, shortDate } from '../dates'
 import { count } from '../format'
-import { programWeek } from '../progression'
+import { programWeek, weekInRound } from '../liftPlan'
 import { save } from '../stores'
 import { NumberField } from '../ui'
 
@@ -82,7 +82,7 @@ export function DataScreen() {
         <h2>Program</h2>
         <label className="field"><span className="field-label">Week 1 starts</span>
           <input className="text" type="date" value={settings?.programStart ?? ''} onChange={(e) => save(updateSettings({ programStart: e.target.value || undefined }))} /></label>
-        <p className="sub">{settings?.programStart ? `You are in week ${programWeek(settings.programStart, today)}. After a long break, set this to today to start again with fewer sets.` : 'Set automatically by your first logged session.'}</p>
+        <p className="sub">{settings?.programStart ? `You are in week ${weekInRound(programWeek(settings.programStart, today))} of the weights plan. After a long break, set this to today to start again with fewer sets.` : 'Set automatically by your first logged session.'}</p>
         <NumberField label="Bodyweight" unit="kg, optional" step={0.5} value={settings?.bodyweightKg} onChange={(v) => save(updateSettings({ bodyweightKg: v || undefined }))} />
         <p className="sub">Used only to size reductions for bodyweight exercises.</p>
       </section>

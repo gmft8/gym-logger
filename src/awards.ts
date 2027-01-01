@@ -1,6 +1,7 @@
 /** Streaks and medals. Pure functions of the log, so edits, deletions and restores are always reflected. */
 import { addDays, mondayOf } from './dates'
 import { measureOf, type CardioEntry, type Exercise, type Session, type SetEntry } from './model'
+import { rangeIn } from './liftPlan'
 import { pastSessions } from './progression'
 
 export const DEFAULT_WEEKLY_GOAL = 4
@@ -52,7 +53,7 @@ export interface Best { date: string; sessionId: string; exerciseId: string; loa
 
 /**
  * Personal bests in date order, one per exercise per session. A best is a heavier load than ever before, for at least
- * the bottom of the rep range. For bodyweight and holds, more reps or time at the same load counts too.
+ * the bottom of the rep range of that week. For bodyweight and holds, more reps or time at the same load counts too.
  * The first session sets the baseline.
  */
 export function personalBests(exercises: Exercise[], sessions: Session[], sets: SetEntry[]): Best[] {
@@ -68,7 +69,7 @@ export function personalBests(exercises: Exercise[], sessions: Session[], sets: 
       let top: typeof best
       for (const s of past.sets) {
         const x = { load: s.loadKg ?? 0, amount: s[m] ?? 0 }
-        if (x.amount >= ex.range.min && beats(x, top)) top = x
+        if (x.amount >= rangeIn(ex, past.week ?? 1).min && beats(x, top)) top = x
       }
       if (!top || !beats(top, best)) continue
       if (best) bests.push({ date: past.date, sessionId: past.id!, exerciseId: ex.id, ...top })

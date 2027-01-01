@@ -2,7 +2,8 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PLAN_WEEKS, planPosition, workoutFor } from '../cardioPlan'
 import { db, updateSettings } from '../db'
-import { DAY_NAMES } from '../dates'
+import { DAY_NAMES, localDate, shortDate } from '../dates'
+import { blockOf, BLOCKS, goesHeavy, LIFT_WEEKS, programWeek, roundOf, startForWeek, weekBegins, weekInRound } from '../liftPlan'
 import type { CardioEntry, Exercise, Intensity, PlanDay } from '../model'
 import { save } from '../stores'
 import { Choices, ExerciseOptions } from '../ui'
@@ -51,6 +52,34 @@ function DayEditor({ day, exercises, onBack }: { day: PlanDay; exercises: Exerci
         <p className="sub">Changes save as you make them. Sessions already started keep their old plan.</p>
       </section>
     </>
+  )
+}
+
+function LiftPlanPanel({ programStart, exercises }: { programStart?: string; exercises: Exercise[] }) {
+  const today = localDate()
+  const week = programWeek(programStart, today)
+  const now = weekInRound(week)
+  const block = blockOf(week)
+  const heavy = exercises.filter((e) => !e.archived && goesHeavy(e)).map((e) => e.name)
+  return (
+    <section className="panel">
+      <h2>Weights plan</h2>
+      <p className="sub">Weeks follow the calendar. If you miss one, or need a light week early, choose it here. A session you have already started keeps its week.{roundOf(week) > 1 && ` This is round ${roundOf(week)}.`}</p>
+      <label className="field"><span className="field-label">You are in</span>
+        <select className="btn" value={now} onChange={(e) => save(updateSettings({ programStart: startForWeek(programStart, today, Number(e.target.value)) }))}>
+          {Array.from({ length: LIFT_WEEKS }, (_, i) => <option key={i} value={i + 1}>Week {i + 1} of {LIFT_WEEKS}</option>)}
+        </select></label>
+      <ul className="list">
+        {BLOCKS.map((b) => (
+          <li key={b.from} className="cardio-weeks" aria-current={b === block ? 'step' : undefined}>
+            <div className="row between"><b>{b.from === b.to ? `Week ${b.from}` : `Weeks ${b.from}–${b.to}`}: {b.name.toLowerCase()}</b>
+              <span className={`count ${b === block ? 'done' : ''}`}>{b === block ? 'Now' : b.to < now ? 'Done' : programStart ? `from ${shortDate(weekBegins(programStart, today, b.from))}` : ''}</span></div>
+            <span className="sub">{b.block === 'ease' && roundOf(week) > 1 ? '3 sets with 3–4 in reserve.' : b.about}</span>
+            {b.block === 'heavy' && <span className="sub">{heavy.length ? `Main lifts: ${heavy.join(', ')}.` : 'No main lifts chosen.'} Change this per exercise in Exercises.</span>}
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -107,6 +136,7 @@ export function PlanScreen() {
           ))}
         </ul>
       </section>
+      <LiftPlanPanel programStart={data.settings?.programStart} exercises={data.exercises} />
       {data.plan.some((d) => !d.isRest && d.cardio === 'intense') && <CardioPlanPanel entries={data.cardio} chosen={data.settings?.cardioPlan} />}
     </>
   )

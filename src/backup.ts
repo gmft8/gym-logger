@@ -33,10 +33,12 @@ const CHECKS: Record<TableName, (r: Row) => boolean> = {
   exercises: (r) =>
     str(r.id) && str(r.name) && isObj(r.range) && num(r.range.min) && num(r.range.max) &&
     ['weighted', 'bodyweight', 'hold', 'carry', 'mobility'].includes(r.kind as string) && num(r.increment) && num(r.restSec) &&
+    (r.heavy === undefined || typeof r.heavy === 'boolean') &&
     (r.group === undefined || GROUPS.some((g) => g.value === r.group)),
   plan: (r) => num(r.weekday) && str(r.title) && strs(r.exerciseIds),
   sessions: (r) =>
-    str(r.id) && isDate(r.date) && num(r.weekday) && num(r.startedAt) && isObj(r.planSnapshot) && strs(r.planSnapshot.exerciseIds),
+    str(r.id) && isDate(r.date) && num(r.weekday) && num(r.startedAt) && isObj(r.planSnapshot) && strs(r.planSnapshot.exerciseIds) &&
+    (r.programWeek === undefined || (Number.isInteger(r.programWeek) && (r.programWeek as number) >= 1)),
   sets: (r) =>
     str(r.id) && str(r.sessionId) && str(r.exerciseId) && num(r.order) &&
     [r.loadKg, r.reps, r.seconds, r.metres, r.rir].every(optNum),

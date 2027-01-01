@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest'
 import type { CardioEntry, Session, SetEntry } from './model'
-import { estimatedMax, ticks, weeklySummary } from './stats'
+import { estimatedMax } from './progression'
+import { ticks, weeklySummary } from './stats'
 
 const s = (date: string, finished: boolean): Session =>
   ({ id: date, date, weekday: 1, startedAt: 1, finishedAt: finished ? 2 : undefined, notes: '', planSnapshot: { title: '', exerciseIds: [] } })

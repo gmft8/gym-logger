@@ -28,7 +28,7 @@ function Stopwatch({ onStop }: { onStop: (sec: number) => void }) {
   )
 }
 
-export function SetForm({ ex, value, onChange }: { ex: Exercise; value: SetValues; onChange: (v: SetValues) => void }) {
+export function SetForm({ ex, value, onChange, needsRir = true }: { ex: Exercise; value: SetValues; onChange: (v: SetValues) => void; needsRir?: boolean }) {
   const set = (patch: SetValues) => onChange({ ...value, ...patch })
   const [assisted, setAssisted] = useState((value.loadKg ?? 0) < 0)
   // Follow the value when a prefill or suggestion changes it from outside.
@@ -70,7 +70,7 @@ export function SetForm({ ex, value, onChange }: { ex: Exercise; value: SetValue
         extra={m === 'seconds' && <Stopwatch onStop={(s) => set({ seconds: s })} />}
       />
       {ex.kind !== 'mobility' && (
-        <Choices label={m === 'reps' ? 'Reps in reserve' : 'Left in reserve'} hint={value.rir === undefined && !value.warmup ? 'needed for increases' : m === 'reps' ? '' : '0 = nothing left'}
+        <Choices label={m === 'reps' ? 'Reps in reserve' : 'Left in reserve'} hint={needsRir && value.rir === undefined && !value.warmup ? 'needed for increases' : m === 'reps' ? '' : '0 = nothing left'}
           columns={6} options={RIR_OPTIONS} value={value.rir} clearable onChange={(rir) => set({ rir })} />
       )}
       <div className="row wrap">

@@ -1,6 +1,6 @@
 import { addDays, mondayOf } from './dates'
 import type { CardioEntry, Exercise, Kind, Session, SetEntry } from './model'
-import { pastSessions, topLoad } from './progression'
+import { estimatedMax, pastSessions, topLoad } from './progression'
 
 export interface Week { monday: string; completed: number; sets: number; cardioMin: number }
 
@@ -27,10 +27,6 @@ export const METRICS: Record<Metric, { label: string; unit: string }> = {
 }
 export const metricsFor = (kind: Kind): Metric[] =>
   ({ weighted: ['load', 'e1rm', 'reps'], bodyweight: ['reps', 'load'], hold: ['seconds', 'load'], carry: ['load', 'metres'], mobility: ['seconds'] } as Record<Kind, Metric[]>)[kind]
-
-/** Epley formula with reps in reserve added to the reps done. */
-export const estimatedMax = (load: number, reps: number, rir = 0) =>
-  reps + rir <= 1 ? load : load * (1 + (reps + rir) / 30)
 
 export interface Point { date: string; value: number; sets: SetEntry[] }
 

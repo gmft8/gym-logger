@@ -49,9 +49,11 @@ export function ExerciseCard(p: {
     setTimeout(() => { lock.current = false; setBusy(false) }, 500)
   }
 
-  const noRir = value.rir === undefined && !value.warmup && ex.kind !== 'mobility'
+  // A light week doesn't decide the next weight, so it doesn't ask for RIR.
+  const needsRir = suggestion.action !== 'light'
+  const noRir = needsRir && value.rir === undefined && !value.warmup && ex.kind !== 'mobility'
   const logLabel = gap ?? (value.warmup ? 'Log warm-up' : ex.kind === 'mobility' ? 'Log mobility' : `Log set ${working.length + 1}${noRir ? ', no RIR' : ''}`)
-  const targetText = `Target ${suggestion.sets.min === suggestion.sets.max ? suggestion.sets.min : `${suggestion.sets.min}–${suggestion.sets.max}`} sets of ${ex.range.min}–${ex.range.max} ${unitOf(ex.kind)}, ${suggestion.rirLabel} RIR`
+  const targetText = `Target ${suggestion.sets.min === suggestion.sets.max ? suggestion.sets.min : `${suggestion.sets.min}–${suggestion.sets.max}`} sets of ${suggestion.range.min}–${suggestion.range.max} ${unitOf(ex.kind)}, ${suggestion.rirLabel} RIR`
   // Once you are under way the advice moves below the sets, so the controls fit on a small screen.
   const started = working.length > 0
   const advice = showSuggestion && (
@@ -91,7 +93,7 @@ export function ExerciseCard(p: {
 
           {!editing && (
             <>
-              <SetForm key={sets.length} ex={ex} value={value} onChange={setDraft} />
+              <SetForm key={sets.length} needsRir={needsRir} ex={ex} value={value} onChange={setDraft} />
               <div className="stick row">
                 <button type="button" className={`btn big ${done && p.next ? '' : 'primary'}`} disabled={!!gap || busy} onClick={log}>{logLabel}</button>
                 {done && p.next && <NextButton next={p.next} disabled={busy} />}

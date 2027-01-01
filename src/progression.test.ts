@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Exercise, Session, SetEntry, SetValues } from './model'
-import { pastSessions, prefill, programWeek, reducedLoad, suggest, targetFor, type PastSession } from './progression'
+import { programWeek, targetFor } from './liftPlan'
+import { pastSessions, prefill, reducedLoad, suggest, type PastSession } from './progression'
 
 const base: Exercise = {
   id: 'x', name: 'X', group: 'lower', kind: 'weighted', perSide: false, range: { min: 5, max: 8 }, increment: 2.5, restSec: 60, archived: false,
@@ -81,7 +82,7 @@ describe('reduce', () => {
     expect(s.reason).toContain('8.3% less')
   })
   it('needs the misses to be consecutive', () =>
-    expect(suggest(base, [day('a', 60, [4, 4]), day('b', 60, [6, 6]), day(START, 60, [4, 4])], ctx).action).toBe('repeat'))
+    expect(suggest(base, [day('2026-12-22', 60, [4, 4]), day('2026-12-29', 60, [6, 6]), day(START, 60, [4, 4])], ctx).action).toBe('repeat'))
   it('does not reduce again straight after a reduction', () => {
     const past = [day('2026-12-22', 60, [4, 4]), day('2026-12-29', 60, [4, 4]), day(START, 55, [4, 4])]
     expect(suggest(base, past, ctx)).toMatchObject({ action: 'repeat', loadKg: 55 })

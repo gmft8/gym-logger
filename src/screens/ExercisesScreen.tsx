@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, newId } from '../db'
 import { GROUPS, unitOf, type Exercise, type Kind } from '../model'
+import { goesHeavy, HEAVY_RANGE } from '../liftPlan'
 import { save } from '../stores'
 import { byGroup, Choices, NumberField } from '../ui'
 
@@ -37,6 +38,8 @@ function ExerciseEditor({ initial, isNew, onBack }: { initial: Exercise; isNew: 
         <NumberField label="Rest" unit="s, 0 = no timer" integer step={15} value={ex.restSec} onChange={(v) => set({ restSec: v ?? 0 })} />
         <Choices label="Sides" value={ex.perSide ? 'each' : 'both'} onChange={(v) => v && set({ perSide: v === 'each' })}
           options={[{ value: 'both', label: 'Both together' }, { value: 'each', label: 'One at a time' }]} />
+        {ex.kind === 'weighted' && <Choices label="Weeks 9–11 of the weights plan" value={goesHeavy(ex) ? 'heavy' : 'usual'} onChange={(v) => v && set({ heavy: v === 'heavy' })}
+          options={[{ value: 'usual', label: 'Usual reps' }, { value: 'heavy', label: `Heavier, ${HEAVY_RANGE.min}–${HEAVY_RANGE.max} reps` }]} />}
         <button type="button" className="btn primary big" disabled={!!problem} onClick={async () => {
           if ((await save(db.exercises.put({ ...ex, name: ex.name.trim() }))).ok) onBack()
         }}>{problem || 'Save exercise'}</button>
