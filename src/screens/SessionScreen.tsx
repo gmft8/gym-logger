@@ -2,15 +2,22 @@ import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, deleteSession, setFinished, setSessionExercises, setSessionNotes, type SessionRef } from '../db'
 import { planPosition, slotFor } from '../cardioPlan'
-import { longDate } from '../dates'
+import { localDate, longDate } from '../dates'
 import type { Intensity, SetEntry } from '../model'
 import { pastSessions, programWeek, targetFor } from '../progression'
 import { save, setRest } from '../stores'
 import { ConfirmButton, ExerciseOptions } from '../ui'
-import { CardioCard } from './CardioCard'
+import { nextOpen, nextPlanned, notDone, weekDays } from '../week'
+import { CardioCard, INTENSITY } from './CardioCard'
 import { ExerciseCard } from './ExerciseCard'
+import { FinishedPanel } from './FinishedPanel'
+import type { Next } from './NextButton'
+import { WeekStrip } from './WeekStrip'
 
-export function SessionScreen(p: { date: string; weekday: number; onChoose?: () => void; onBack?: () => void }) {
+/** `onChoose` and `onPick` are given on Today only: the first opens the list of sessions, the second goes straight to one. */
+export function SessionScreen(p: {
+  date: string; weekday: number; onChoose?: () => void; onPick?: (weekday: number) => void; onBack?: () => void
+}) {
   const id = `${p.date}-${p.weekday}`
   const data = useLiveQuery(async () => {
     const [session, days, exercises, settings, sessions] = await Promise.all([
@@ -44,7 +51,7 @@ export function SessionScreen(p: { date: string; weekday: number; onChoose?: () 
   const myCardio = data.cardio.filter((c) => c.sessionId === id).sort((a, b) => a.completedAt - b.completedAt)
   const intensities = [...new Set([snapshot.cardio, ...myCardio.map((c) => c.intensity)].filter((x): x is Intensity => !!x))]
   const hasEntries = myCardio.length > 0 || list.some((e) => mine(e.id).length > 0)
-  const firstOpen = list.find((e) => !isDone(e.id, e.kind))?.id ?? (intensities[0] && !myCardio.length ? intensities[0] : null)
+  const firstOpen = session?.finishedAt ? null : list.find((e) => !isDone(e.id, e.kind))?.id ?? (intensities[0] && !myCardio.length ? intensities[0] : null)
   const current = open === undefined ? firstOpen : open
   const before = (sid: string) => {
     const s = sessions.find((x) => x.id === sid)
@@ -54,26 +61,50 @@ export function SessionScreen(p: { date: string; weekday: number; onChoose?: () 
     .flatMap((entry) => { const s = before(entry.sessionId); return s && entry.intensity === i ? [{ date: s.date, entry }] : [] })
     .sort((a, b) => (a.date === b.date ? a.entry.completedAt - b.entry.completedAt : a.date < b.date ? -1 : 1)).at(-1)
   const position = planPosition(data.cardio, settings?.cardioPlan)
+  const parts = [
+    ...list.map((e) => ({ id: e.id, name: e.name, done: isDone(e.id, e.kind) })),
+    ...intensities.map((i) => ({ id: i as string, name: INTENSITY[i], done: myCardio.some((c) => c.intensity === i) })),
+  ]
+  const nextAfter = (index: number): Next | undefined => {
+    const n = nextOpen(parts, index)
+    if (n) return { label: `Next: ${n.name}`, go: () => setOpen(n.id) }
+    if (!session?.finishedAt) return { label: 'Go to finish', go: () => document.getElementById('finish')?.scrollIntoView({ block: 'center' }) }
+  }
+  const today = localDate()
+  const week7 = p.onChoose ? weekDays(data.days, sessions, today) : undefined
+  const upNext = data.isRest ? nextPlanned(data.days, sessions, today) : undefined
   const canAdd = data.exercises.filter((e) => !e.archived && !snapshot.exerciseIds.includes(e.id))
 
   return (
     <>
       <header className="top">
         {p.onBack && <button type="button" className="link back" onClick={p.onBack}>‹ History</button>}
-        <p className="eyebrow">{longDate(p.date)}</p>
+        <p className="eyebrow">{longDate(p.date)}{!data.isRest && list.length > 0 && `, week ${week}`}</p>
         <div className="row between">
           <h1>{snapshot.title}</h1>
           {p.onChoose && <button type="button" className="pill" onClick={p.onChoose}>Change</button>}
         </div>
-        {!data.isRest && list.length > 0 && (
-          <p className="sub">Week {week}: {target.sets.min === target.sets.max ? target.sets.min : `${target.sets.min}–${target.sets.max}`} sets, {target.rirLabel} RIR</p>
-        )}
       </header>
+      {week7 && <WeekStrip days={week7} onOpen={p.onChoose!} />}
+      {session?.finishedAt && <FinishedPanel session={session} onToday={!!p.onChoose}
+        onReopen={() => { setOpen(undefined); void save(setFinished(id, false)) }} />}
 
       {data.isRest && (
         <div className="empty">
-          <p>Nothing planned today.</p>
-          {p.onChoose && <button type="button" className="btn primary big" onClick={p.onChoose}>Train anyway</button>}
+          <p>Rest day.{upNext && <> Next: <b>{upNext.title}</b>, {upNext.when}.</>}</p>
+          {week7 && notDone(week7, today).length > 0 && (
+            <section className="panel">
+              <h2>Not done this week</h2>
+              <ul className="list">
+                {notDone(week7, today).map((d) => (
+                  <li key={d.weekday}><button type="button" onClick={() => p.onPick?.(d.weekday)}>
+                    <b className="grow">{d.title}</b><span className="edit">Open</span>
+                  </button></li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {p.onChoose && <button type="button" className="btn" onClick={p.onChoose}>Choose a session</button>}
         </div>
       )}
 
@@ -82,12 +113,12 @@ export function SessionScreen(p: { date: string; weekday: number; onChoose?: () 
           past={pastSessions(data.sets.filter((s) => s.exerciseId === ex.id), sessions, { id, date: p.date, startedAt: session?.startedAt })}
           decision={data.decisions.find((d) => d.exerciseId === ex.id)}
           open={current === ex.id} onToggle={() => setOpen(current === ex.id ? null : ex.id)}
-          onNext={() => setOpen([...list.slice(i + 1), ...list.slice(0, i)].find((e) => !isDone(e.id, e.kind))?.id ?? intensities[0] ?? null)}
+          onLog={() => setOpen(ex.id)} next={nextAfter(i)}
           onRemove={() => save(setSessionExercises(ref, snapshot.exerciseIds.filter((x) => x !== ex.id)))} />
       ))}
-      {intensities.map((i) => (
+      {intensities.map((i, n) => (
         <CardioCard key={`${id}:${i}`} intensity={i} sessionRef={ref} entries={myCardio.filter((c) => c.intensity === i)}
-          previous={previousCardio(i)}
+          previous={previousCardio(i)} onLog={() => setOpen(i)} next={nextAfter(list.length + n)}
           plan={i === 'intense' ? { week: position.week, slot: slotFor(p.weekday, data.days, position.done) } : undefined} open={current === i} onToggle={() => setOpen(current === i ? null : i)} />
       ))}
 
@@ -103,13 +134,11 @@ export function SessionScreen(p: { date: string; weekday: number; onChoose?: () 
           <textarea className="text" aria-label="Session notes" placeholder="Session notes" rows={2}
             value={notes ?? session?.notes ?? ''}
             onChange={(e) => { setNotes(e.target.value); void save(setSessionNotes(ref, e.target.value)) }} />
-          {session?.finishedAt ? (
-            <div className="finished">
-              <strong>✓ Session complete</strong>
-              <button type="button" className="pill" onClick={() => save(setFinished(id, false))}>Reopen</button>
-            </div>
-          ) : (
-            <button type="button" className="btn big finish" disabled={!hasEntries} onClick={() => { setRest(null); void save(setFinished(id, true)) }}>
+          {!session?.finishedAt && (
+            <button id="finish" type="button" className="btn big finish" disabled={!hasEntries} onClick={() => {
+              setRest(null)
+              void save(setFinished(id, true)).then((r) => { if (r.ok) { setOpen(undefined); window.scrollTo(0, 0) } })
+            }}>
               {hasEntries ? 'Finish session' : 'Log something to finish'}
             </button>
           )}

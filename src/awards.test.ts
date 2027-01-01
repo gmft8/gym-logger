@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { medals, personalBests, streak } from './awards'
+import { medals, personalBests, sessionSummary, streak } from './awards'
 import { addDays } from './dates'
 import type { Exercise, Kind, Session, SetEntry, SetValues } from './model'
 
@@ -32,7 +32,7 @@ const log = (kind: Kind, ...days: SetValues[][]) => {
   const sessions = days.map((_, i) => session(addDays(MON, i)))
   const sets = days.flatMap((d, i) => d.map((v, j): SetEntry =>
     ({ id: `${i}-${j}`, sessionId: sessions[i].id, exerciseId: 'x', order: j, completedAt: 0, ...v })))
-  return personalBests([ex(kind)], sessions, sets)
+  return personalBests([ex(kind)], sessions, sets).map((b) => b.date)
 }
 
 describe('personal bests', () => {
@@ -70,4 +70,20 @@ describe('medals', () => {
     const sets = Array.from({ length: 25 }, (_, i) => ({ id: `${i}`, sessionId: s[0].id, exerciseId: 'x', order: i, completedAt: 0, metres: 40 }))
     expect(get('carries', s, { sets, exercises: [ex('carry')] }).tier).toBe('Bronze')
   })
+})
+
+describe('session summary', () => {
+  const sessions = weeks(4, 1)
+  const sets = [60, 62.5, 62.5, 62.5, 65].map((loadKg, i): SetEntry =>
+    ({ id: `${i}`, sessionId: sessions[i].id, exerciseId: 'x', order: 1, completedAt: 0, loadKg, reps: 5 }))
+  const data = { sessions, sets, cardio: [], exercises: [ex('weighted')], goal: 4, planned: 6, today: dayOf(1, 0) }
+  it('gives the bests and medals of that session only', () => {
+    const last = sessionSummary(sessions[4], data)
+    expect(last.sets).toBe(1)
+    expect(last.bests).toMatchObject([{ exerciseId: 'x', load: 65, amount: 5 }])
+    expect(last.earned).toEqual([{ name: 'Showing up', tier: 'Bronze' }])
+    expect(last.streak).toMatchObject({ current: 1, thisWeek: 1 })
+  })
+  it('judges an older session by the log at the time, without a streak', () =>
+    expect(sessionSummary(sessions[2], data)).toMatchObject({ bests: [], earned: [], streak: undefined }))
 })

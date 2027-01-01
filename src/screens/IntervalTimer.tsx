@@ -38,6 +38,8 @@ export function IntervalTimer() {
     setRun({ ...run!, endedSec: Math.max(0, total - run!.skippedSec) })
   }, [over, run, total])
   useEffect(() => { if (!active) setEnding(false) }, [active])
+  const dialog = useRef<HTMLDivElement>(null)
+  useEffect(() => { if (active) dialog.current?.focus() }, [active])
 
   if (!active || !at) return null
   const step = workout.steps[at.index]
@@ -48,7 +50,7 @@ export function IntervalTimer() {
   const round = workout.steps.slice(0, at.index + 1).filter((s) => s.phase === step.phase).length
 
   return (
-    <div className={`interval ${work ? 'work' : ''}`} role="dialog" aria-modal="true" aria-label="Interval timer">
+    <div className={`interval ${work ? 'work' : ''}`} ref={dialog} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Interval timer">
       <p className="interval-top"><span>{workout.machine}, week {run.week}</span><span>{clock(Math.max(0, total - elapsed))} left</span></p>
       <div className="interval-bar" aria-hidden="true"><i style={{ width: `${(elapsed / total) * 100}%` }} /></div>
       <div className="interval-main">

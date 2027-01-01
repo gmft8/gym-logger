@@ -5,6 +5,7 @@ import { db, setFinished } from './db'
 import { addDays, DAY_NAMES, localDate, longDate, weekdayOf } from './dates'
 import type { Session } from './model'
 import { clearSaveError, save, useNow, useRun, useSaveError } from './stores'
+import { weekDays, type WeekDay } from './week'
 import { RestBar } from './ui'
 import { SessionScreen } from './screens/SessionScreen'
 import { IntervalTimer } from './screens/IntervalTimer'
@@ -25,10 +26,12 @@ const isIos = /iPhone|iPad|iPod/.test(navigator.userAgent)
 const installed = matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
 const TWELVE_HOURS = 12 * 3_600_000
 
-function Today({ onData }: { onData: () => void }) {
+/** The session picked by hand, valid for that day. Kept while you look at other tabs. */
+type Chosen = { on: string; date: string; weekday: number } | null
+
+function Today({ chosen, setChosen, onData, onOpen }: { chosen: Chosen; setChosen: (c: Chosen) => void; onData: () => void; onOpen: (s: Session) => void }) {
   const now = useNow(true, 60_000)
   const today = localDate(new Date(now))
-  const [chosen, setChosen] = useState<{ on: string; date: string; weekday: number } | null>(null)
   const run = useRun()
   const [picking, setPicking] = useState(false)
   const data = useLiveQuery(async () => {
@@ -48,14 +51,20 @@ function Today({ onData }: { onData: () => void }) {
   const timed = run && run.sessionId.startsWith(today) ? { date: today, weekday: Number(run.sessionId.slice(-1)) } : undefined
   const current = chosen?.on === today ? chosen : timed ?? active ?? { date: today, weekday: weekdayOf(today) }
   const unfinished = data.recent.filter((s) => !s.finishedAt && s.date < today && data.logged.has(s.id) && !(s.date === current.date && s.weekday === current.weekday))
+  const pick = (weekday: number) => { setChosen({ on: today, date: today, weekday }); setPicking(false); window.scrollTo(0, 0) }
+  const states = weekDays(data.plan, data.recent, today)
   const age = backupAge(data.settings?.lastBackupAt ?? data.first?.startedAt, now)
 
   return (
     <>
       {isIos && !installed && <p className="banner">Add this app to your Home Screen before you log anything (Share, then Add to Home Screen). The installed app keeps its own data, separate from Safari.</p>}
+      {!data.first && (
+        <div className="banner row"><span className="grow">New phone, or reinstalled? You can restore a backup.</span>
+          <button type="button" className="pill" onClick={onData}>Restore</button></div>
+      )}
       {unfinished.map((s) => (
         <div key={s.id} className="banner row">
-          <span className="grow">{s.planSnapshot.title} on {longDate(s.date)} isn't finished.</span>
+          <button type="button" className="grow open" onClick={() => onOpen(s)}>{s.planSnapshot.title} on {longDate(s.date)} isn't finished. <u>Open</u></button>
           <button type="button" className="pill" onClick={() => save(setFinished(s.id, true))}>Mark finished</button>
         </div>
       ))}
@@ -68,22 +77,30 @@ function Today({ onData }: { onData: () => void }) {
           <header className="top"><button type="button" className="link back" onClick={() => setPicking(false)}>‹ Back</button><h1>Choose a session</h1></header>
           <section className="panel"><ul className="list">
             {data.plan.filter((d) => !d.isRest).map((d) => (
-              <li key={d.weekday}><button type="button" onClick={() => { setChosen({ on: today, date: today, weekday: d.weekday }); setPicking(false); window.scrollTo(0, 0) }}>
+              <li key={d.weekday}><button type="button" onClick={() => pick(d.weekday)}>
                 <span className="dayname">{DAY_NAMES[d.weekday].slice(0, 3)}</span>
                 <b className="grow">{d.title}</b>
-                {d.weekday === weekdayOf(today) && <span className="count">Today</span>}
+                <PickState day={states.find((x) => x.weekday === d.weekday)!} />
               </button></li>
             ))}
           </ul></section>
         </>
-      ) : <SessionScreen date={current.date} weekday={current.weekday} onChoose={() => { setPicking(true); window.scrollTo(0, 0) }} />}
+      ) : <SessionScreen date={current.date} weekday={current.weekday} onPick={pick} onChoose={() => { setPicking(true); window.scrollTo(0, 0) }} />}
     </>
   )
 }
 
+const PickState = ({ day }: { day: WeekDay }) =>
+  day.state === 'done' ? <span className="count done">✓ Done</span>
+    : <span className="count">{day.state === 'started' ? 'Started' : day.isToday ? 'Today' : ''}</span>
+
 export function App() {
   const [tab, setTab] = useState<Tab>('today')
   const [past, setPast] = useState<Session | null>(null)
+  const [chosen, setChosen] = useState<Chosen>(null)
+  const historyAt = useRef(0)
+  const run = useRun()
+  const timing = run !== null && run.endedSec === undefined
   const error = useSaveError()
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW({
     onRegisteredSW(_url, reg) {
@@ -103,23 +120,26 @@ export function App() {
     o.observe(el)
     return () => o.disconnect()
   }, [])
+  const openPast = (s: Session) => { historyAt.current = tab === 'history' ? window.scrollY : 0; setTab('history'); setPast(s); window.scrollTo(0, 0) }
+  // Back to the same place in the list.
+  const closePast = () => { setPast(null); requestAnimationFrame(() => window.scrollTo(0, historyAt.current)) }
   const go = (t: Tab) => { setTab(t); setPast(null); window.scrollTo(0, 0) }
 
   return (
     <>
-      <main>
+      <main inert={timing}>
         {needRefresh && <div className="banner row"><span className="grow">An update is ready.</span>
           <button type="button" className="pill" onClick={() => updateServiceWorker(true)}>Update</button></div>}
-        {tab === 'today' && <Today onData={() => go('data')} />}
+        {tab === 'today' && <Today chosen={chosen} setChosen={setChosen} onData={() => go('data')} onOpen={openPast} />}
         {tab === 'plan' && <PlanScreen />}
         {tab === 'exercises' && <ExercisesScreen />}
-        {tab === 'history' && (past
-          ? <SessionScreen date={past.date} weekday={past.weekday} onBack={() => setPast(null)} />
-          : <HistoryScreen onOpen={(s) => { setPast(s); window.scrollTo(0, 0) }} />)}
+        {tab === 'history' && past && <SessionScreen date={past.date} weekday={past.weekday} onBack={closePast} />}
+        {/* Stays in place behind an open session, so its choices are still there on the way back. */}
+        {tab === 'history' && <div className="stack" hidden={past !== null}><HistoryScreen onOpen={openPast} /></div>}
         {tab === 'data' && <DataScreen />}
       </main>
       <IntervalTimer />
-      <div className="dock" ref={dock}>
+      <div className="dock" ref={dock} inert={timing}>
         {error && <div className="save-error" role="alert"><span className="grow">{error}</span><button type="button" onClick={clearSaveError}>OK</button></div>}
         <RestBar />
         <nav>

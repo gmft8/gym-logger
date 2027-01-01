@@ -70,8 +70,8 @@ export function SetForm({ ex, value, onChange }: { ex: Exercise; value: SetValue
         extra={m === 'seconds' && <Stopwatch onStop={(s) => set({ seconds: s })} />}
       />
       {ex.kind !== 'mobility' && (
-        <Choices label={m === 'reps' ? 'Reps in reserve' : 'Left in reserve'} hint={m === 'reps' ? '' : '0 = nothing left'}
-          options={RIR_OPTIONS} value={value.rir} clearable onChange={(rir) => set({ rir })} />
+        <Choices label={m === 'reps' ? 'Reps in reserve' : 'Left in reserve'} hint={value.rir === undefined && !value.warmup ? 'needed for increases' : m === 'reps' ? '' : '0 = nothing left'}
+          columns={6} options={RIR_OPTIONS} value={value.rir} clearable onChange={(rir) => set({ rir })} />
       )}
       <div className="row wrap">
         {ex.kind !== 'mobility' && (

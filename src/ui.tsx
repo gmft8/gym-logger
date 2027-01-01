@@ -11,12 +11,12 @@ const parse = (s: string) => {
 
 export function NumberField(p: {
   label: string; unit?: string; value: number | undefined; step: number; integer?: boolean
-  max?: number; placeholder?: string; onChange: (v: number | undefined) => void; extra?: ReactNode
+  max?: number; placeholder?: string; /** First value when a button is tapped on an empty field. */ start?: number; onChange: (v: number | undefined) => void; extra?: ReactNode
 }) {
   const [text, setText] = useState<string | null>(null)
   const shown = text ?? (p.value === undefined ? '' : String(tidy(p.value)))
   const clamp = (n: number) => Math.min(p.max ?? Infinity, Math.max(0, tidy(n)))
-  const nudge = (dir: 1 | -1) => { setText(null); p.onChange(clamp((p.value ?? 0) + dir * p.step)) }
+  const nudge = (dir: 1 | -1) => { setText(null); p.onChange(clamp(p.value === undefined && p.start !== undefined ? p.start : (p.value ?? 0) + dir * p.step)) }
   return (
     <div className="field">
       <div className="field-label"><span>{p.label}{p.unit && <small> {p.unit}</small>}</span>{p.extra}</div>
@@ -42,12 +42,12 @@ export function NumberField(p: {
 
 export function Choices<T extends string | number>(p: {
   label: string; hint?: string; options: { value: T; label: string }[]; value: T | undefined
-  onChange: (v: T | undefined) => void; clearable?: boolean
+  onChange: (v: T | undefined) => void; clearable?: boolean; columns?: number
 }) {
   return (
     <div className="field" role="group" aria-label={p.label}>
       <div className="field-label"><span>{p.label}{p.hint && <small> {p.hint}</small>}</span></div>
-      <div className="choices">
+      <div className="choices" style={p.columns ? { display: 'grid', gridTemplateColumns: `repeat(${p.columns}, minmax(0, 1fr))` } : undefined}>
         {p.options.map((o) => (
           <button key={o.value} type="button" aria-pressed={p.value === o.value}
             onClick={() => p.onChange(p.clearable && p.value === o.value ? undefined : o.value)}>{o.label}</button>
@@ -112,7 +112,7 @@ export function RestBar() {
     <div className={`rest ${running ? '' : 'over'}`} role="timer">
       <div className="rest-text">
         <strong>{running ? clock(Math.ceil(left)) : `Go · ${clock(-left)} over`}</strong>
-        <span>{running ? `Rest · ${rest.label}` : rest.label}</span>
+        <span>{running ? (rest.saved ? `Saved ${rest.saved}` : `Rest · ${rest.label}`) : rest.label}</span>
       </div>
       <button type="button" onClick={() => setRest({ ...rest, endsAt: Math.max(rest.endsAt, Date.now()) + 30_000 })}>+30 s</button>
       <button type="button" onClick={() => setRest(null)}>{running ? 'Skip' : 'Done'}</button>

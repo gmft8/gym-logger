@@ -17,6 +17,7 @@ npm run preview  # serve the build (the service worker only runs here, not in de
 | `src/progression.ts` | All progression rules, as pure functions. Tests are in `progression.test.ts` |
 | `src/cardioPlan.ts` | The 12-week cardio plan and its rules. Tests are in `cardioPlan.test.ts` |
 | `src/awards.ts` | Streak and medal rules, as pure functions. Tests are in `awards.test.ts` |
+| `src/week.ts` | Week overview, next session and next exercise. Tests are in `week.test.ts` |
 | `src/seed.ts` | Starting exercises, ranges, load steps and weekly plan (first launch only; afterwards edit in the app) |
 | `src/model.ts`, `src/db.ts` | Data model and every write |
 | `src/backup.ts` | JSON backup and restore, CSV export |

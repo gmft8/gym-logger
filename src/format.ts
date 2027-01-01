@@ -9,6 +9,7 @@ export const loadLabel = (kind: Kind, loadKg: number | undefined) => {
   return loadKg === undefined ? 'No weight yet' : `${num(l)} kg`
 }
 
+// A non-breaking space before each dot keeps it from starting a line.
 /** "60 kg × 8, 8, 7 reps · RIR 3, 3, 2": neighbouring sets at the same load are joined. */
 export function describeSets(ex: Exercise, sets: SetValues[]): string {
   const m = measureOf(ex.kind)
@@ -25,10 +26,10 @@ export function describeSets(ex: Exercise, sets: SetValues[]): string {
       const v = `${g.values.join(', ')} ${unit}`
       return ex.kind === 'mobility' || (ex.kind === 'hold' && !g.load) ? v : `${loadLabel(ex.kind, g.load)} × ${v}`
     })
-    .join(' · ')
+    .join('\u00a0· ')
   const rirs = sets.map((s) => (s.rir === undefined ? '–' : s.rir >= 5 ? '5+' : String(s.rir)))
   const same = rirs.every((r) => r === rirs[0])
-  const rir = same && rirs[0] === '–' ? '' : ` · RIR ${same ? rirs[0] : rirs.join(', ')}`
+  const rir = same && rirs[0] === '–' ? '' : `\u00a0· RIR\u00a0${same ? rirs[0] : rirs.join(', ')}`
   return main + rir
 }
 
@@ -38,7 +39,7 @@ export const describeCardio = (c: CardioValues) =>
     c.distanceKm ? `${num(c.distanceKm)} km` : '',
     c.avgHr ? `${c.avgHr} bpm` : '',
     c.effort ? `effort ${c.effort}/10` : '',
-  ].filter(Boolean).join(' · ')
+  ].filter(Boolean).join('\u00a0· ')
 
 export const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
 

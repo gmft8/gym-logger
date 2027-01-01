@@ -6,22 +6,23 @@ import type { CardioEntry, CardioSlot, CardioValues, Intensity } from '../model'
 import { save, setRun, unlockAudio, useRun } from '../stores'
 import { Choices, ConfirmButton, NumberField } from '../ui'
 import { shortDate } from '../dates'
+import { NextButton, type Next } from './NextButton'
 
 const TYPES = ['Treadmill', 'StairMaster', 'Peloton', 'Run', 'Bike', 'Row', 'Walk', 'Elliptical', 'Swim', 'Ski erg', 'Other']
 export const INTENSITY: Record<Intensity, string> = { intense: 'Intense cardio', zone2: 'Zone 2 cardio' }
 
-function CardioForm({ value, onChange }: { value: CardioValues; onChange: (v: CardioValues) => void }) {
+function CardioForm({ value, onChange, planned, startHr = 120 }: { value: CardioValues; onChange: (v: CardioValues) => void; planned?: boolean; startHr?: number }) {
   const set = (patch: Partial<CardioValues>) => onChange({ ...value, ...patch })
   const effort = Array.from({ length: 10 }, (_, i) => ({ value: i + 1, label: String(i + 1) }))
   return (
     <div className="setform">
-      <Choices label="Type" options={TYPES.map((t) => ({ value: t, label: t }))} value={value.type}
-        onChange={(type) => type && set({ type })} />
+      {!planned && <Choices label="Type" options={TYPES.map((t) => ({ value: t, label: t }))} value={value.type}
+        onChange={(type) => type && set({ type })} />}
       <NumberField label="Duration" unit="min" step={1} value={value.durationSec ? value.durationSec / 60 : undefined}
         onChange={(v) => set({ durationSec: Math.round((v ?? 0) * 60) })} />
-      <NumberField label="Distance" unit="km" step={0.5} value={value.distanceKm} onChange={(distanceKm) => set({ distanceKm })} />
-      <NumberField label="Average heart rate" unit="bpm" integer step={1} max={250} value={value.avgHr} onChange={(avgHr) => set({ avgHr })} />
-      <Choices label="Effort" hint="1 easy, 10 all-out" options={effort} value={value.effort} clearable onChange={(e) => set({ effort: e })} />
+      <NumberField label="Average heart rate" unit="bpm" integer step={1} max={250} start={startHr} value={value.avgHr} onChange={(avgHr) => set({ avgHr })} />
+      <Choices label="Effort" hint="1 easy, 10 all-out" columns={5} options={effort} value={value.effort} clearable onChange={(e) => set({ effort: e })} />
+      <NumberField label="Distance" unit="km, optional" step={0.5} value={value.distanceKm} onChange={(distanceKm) => set({ distanceKm })} />
       <input className="text" aria-label="Cardio note" placeholder="Note" value={value.notes ?? ''}
         onChange={(e) => set({ notes: e.target.value || undefined })} />
     </div>
@@ -43,7 +44,7 @@ function WorkoutShape({ workout }: { workout: Workout }) {
 export function CardioCard(p: {
   plan?: { week: number; slot: CardioSlot }
   intensity: Intensity; sessionRef: SessionRef; entries: CardioEntry[]; previous?: { date: string; entry: CardioEntry }
-  open: boolean; onToggle: () => void
+  open: boolean; onToggle: () => void; onLog: () => void; next?: Next
 }) {
   const run = useRun()
   const [slot, setSlot] = useState<CardioSlot | null>(null)
@@ -56,14 +57,30 @@ export function CardioCard(p: {
     && run.week === plan.week && run.slot === plan.slot ? Math.round(run.endedSec / 30) * 30 : undefined
   const blank: CardioValues = workout
     ? { type: workout.machine, intensity: p.intensity, durationSec: timed ?? workout.minutes * 60 }
-    : { type: p.previous?.entry.type ?? 'Treadmill', intensity: p.intensity, durationSec: 0 }
+    : { type: p.previous?.entry.type ?? 'Treadmill', intensity: p.intensity,
+      // Extra entries start empty, so the same session isn't logged twice by accident.
+      durationSec: p.entries.length === 0 ? p.previous?.entry.durationSec ?? 0 : 0 }
   const [draft, setDraft] = useState<CardioValues | null>(null)
   const [editing, setEditing] = useState<CardioEntry | null>(null)
+  const [more, setMore] = useState(false)
+  const form = useRef<HTMLDivElement>(null)
   const [busy, setBusy] = useState(false)
   const lock = useRef(false)
   const value = draft ?? blank
   useEffect(() => { if (timed !== undefined) setDraft((d) => d && { ...d, durationSec: timed }) }, [timed])
+  // When the timer ends, go to what is left to fill in.
+  const wasTimed = useRef(timed !== undefined)
+  useEffect(() => {
+    if (timed !== undefined && !wasTimed.current) form.current?.scrollIntoView({ block: 'start' })
+    wasTimed.current = timed !== undefined
+  }, [timed])
   const done = p.entries.length > 0
+  // The form folds away once something is logged, so bring what is left of the card into view.
+  const logged = useRef(p.entries.length)
+  useEffect(() => {
+    if (p.entries.length > logged.current) document.getElementById(`card-${p.intensity}`)?.scrollIntoView({ block: 'center' })
+    logged.current = p.entries.length
+  }, [p.entries.length, p.intensity])
 
   return (
     <section id={`card-${p.intensity}`} className={`card ${p.open ? 'open' : ''}`}>
@@ -93,7 +110,7 @@ export function CardioCard(p: {
                 </li>
               ) : (
                 <li key={c.id}>
-                  <button type="button" onClick={() => setEditing(c)} aria-label={`Edit ${c.type}`}>
+                  <button type="button" onClick={() => setEditing(c)}>
                     <span className="setno">{c.type}</span>
                     <span className="grow">{describeCardio(c)}{c.plan && <small>Cardio plan, week {c.plan.week}</small>}{c.notes && <small>{c.notes}</small>}</span>
                     <span className="edit">Edit</span>
@@ -102,7 +119,13 @@ export function CardioCard(p: {
               ))}
             </ol>
           )}
-          {!editing && (
+          {done && !more && !editing && (
+            <>
+              <button type="button" className="btn" onClick={() => setMore(true)}>Log more cardio</button>
+              {p.next && <div className="stick row"><NextButton next={p.next} disabled={busy} /></div>}
+            </>
+          )}
+          {(!done || more) && !editing && (
             <>
               {offered && (
                 <div className="choices" role="group" aria-label="Session">
@@ -128,12 +151,13 @@ export function CardioCard(p: {
                       }}>{timed === undefined ? 'Start timer' : 'Restart timer'}</button>
                 </div>
               )}
-              <CardioForm key={p.entries.length} value={value} onChange={setDraft} />
+              <div ref={form} className="anchor"><CardioForm key={p.entries.length} value={value} planned={!!plan} startHr={p.previous?.entry.avgHr} onChange={setDraft} /></div>
               <button type="button" className={`btn big stick ${plan && timed === undefined ? '' : 'primary'}`} disabled={!value.durationSec || busy} onClick={async () => {
                 if (lock.current) return
                 lock.current = true
                 setBusy(true)
-                if ((await save(logCardio(p.sessionRef, plan ? { ...value, plan } : value))).ok) { setDraft(null); if (timed !== undefined) setRun(null) }
+                p.onLog()
+                if ((await save(logCardio(p.sessionRef, plan ? { ...value, plan } : value))).ok) { setDraft(null); setMore(false); if (timed !== undefined) setRun(null) }
                 setTimeout(() => { lock.current = false; setBusy(false) }, 500)
               }}>{value.durationSec ? (plan && timed === undefined ? 'Log without timer' : 'Log cardio') : 'Enter the duration'}</button>
             </>

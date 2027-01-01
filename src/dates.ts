@@ -28,3 +28,5 @@ export const shortDate = (s: string) => {
   return `${d.getDate()} ${MONTHS[d.getMonth()]}`
 }
 export const longDate = (s: string) => `${DAY_NAMES[weekdayOf(s)]} ${shortDate(s)}`
+/** "Thu 31 Dec" */
+export const dayDate = (s: string) => `${DAY_NAMES[weekdayOf(s)].slice(0, 3)} ${shortDate(s)}`

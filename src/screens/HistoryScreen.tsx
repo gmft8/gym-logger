@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { DEFAULT_WEEKLY_GOAL, medals, streak } from '../awards'
 import { db } from '../db'
-import { addDays, localDate, longDate, shortDate } from '../dates'
+import { addDays, dayDate, localDate, shortDate } from '../dates'
 import { describeSets, num } from '../format'
 import type { Session } from '../model'
 import { exerciseSeries, METRICS, metricsFor, weeklySummary, type Metric } from '../stats'
@@ -22,7 +22,7 @@ export function HistoryScreen({ onOpen }: { onOpen: (s: Session) => void }) {
   const [exId, setExId] = useState('')
   const [metric, setMetric] = useState<Metric | null>(null)
   const [range, setRange] = useState(90)
-  const [shown, setShown] = useState(20)
+  const [shown, setShown] = useState(5)
   if (!data) return null
 
   const today = localDate()
@@ -44,7 +44,6 @@ export function HistoryScreen({ onOpen }: { onOpen: (s: Session) => void }) {
     <>
       <header className="top"><h1>History</h1></header>
       <StreakPanel streak={streak(data.sessions, goal, today)} />
-      <MedalPanel medals={medals({ ...data, goal, planned, today })} today={today} />
       <section className="panel">
         <h2>This week</h2>
         <p className="hero">{now.completed} <span>of {planned} sessions completed</span></p>
@@ -53,6 +52,28 @@ export function HistoryScreen({ onOpen }: { onOpen: (s: Session) => void }) {
         <WeekBars weeks={weeks} planned={planned} />
       </section>
 
+      <section className="panel">
+        <h2>Sessions</h2>
+        {recent.length === 0 && <p className="sub">No sessions yet.</p>}
+        <ul className="list">
+          {recent.slice(0, shown).map((s) => {
+            const sets = data.sets.filter((x) => x.sessionId === s.id && !x.warmup).length
+            const min = data.cardio.filter((c) => c.sessionId === s.id).reduce((t, c) => t + c.durationSec / 60, 0)
+            return (
+              <li key={s.id}>
+                <button type="button" onClick={() => onOpen(s)}>
+                  <span className="grow"><b>{s.planSnapshot.title}</b>
+                    <span className="sub">{dayDate(s.date)}{'\u00a0· '}{[sets && `${sets} sets`, min && `${Math.round(min)} min cardio`].filter(Boolean).join(', ') || 'empty'}</span></span>
+                  {!s.finishedAt && <span className="count">Not finished</span>}
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+        {recent.length > shown && <button type="button" className="btn" onClick={() => setShown(shown + 20)}>Show more</button>}
+      </section>
+
+      <MedalPanel medals={medals({ ...data, goal, planned, today })} today={today} />
       <section className="panel">
         <h2>Exercise progress</h2>
         {!ex ? <p className="sub">Log your first sets and the chart appears here.</p> : (
@@ -86,27 +107,6 @@ export function HistoryScreen({ onOpen }: { onOpen: (s: Session) => void }) {
             )}
           </>
         )}
-      </section>
-
-      <section className="panel">
-        <h2>Sessions</h2>
-        {recent.length === 0 && <p className="sub">No sessions yet.</p>}
-        <ul className="list">
-          {recent.slice(0, shown).map((s) => {
-            const sets = data.sets.filter((x) => x.sessionId === s.id && !x.warmup).length
-            const min = data.cardio.filter((c) => c.sessionId === s.id).reduce((t, c) => t + c.durationSec / 60, 0)
-            return (
-              <li key={s.id}>
-                <button type="button" onClick={() => onOpen(s)}>
-                  <span className="grow"><b>{s.planSnapshot.title}</b>
-                    <span className="sub">{longDate(s.date)} · {[sets && `${sets} sets`, min && `${Math.round(min)} min cardio`].filter(Boolean).join(', ') || 'empty'}</span></span>
-                  <span className={s.finishedAt ? 'count done' : 'count'}>{s.finishedAt ? '✓ Done' : 'Open'}</span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        {recent.length > shown && <button type="button" className="btn" onClick={() => setShown(shown + 40)}>Show more</button>}
       </section>
     </>
   )

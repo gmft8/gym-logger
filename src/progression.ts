@@ -6,7 +6,7 @@ import { daysBetween } from './dates'
 import { loadLabel, num } from './format'
 import { measureOf, unitOf, type Action, type Exercise, type Session, type SetEntry, type SetValues } from './model'
 
-export interface PastSession { date: string; sets: SetValues[] }
+export interface PastSession { id?: string; date: string; sets: SetValues[] }
 
 export interface ProgramContext { date: string; programStart?: string; bodyweightKg?: number }
 
@@ -45,6 +45,7 @@ export function pastSessions(
     .filter((s) => s.id !== current.id && (s.date < current.date || (s.date === current.date && s.startedAt < start)))
     .sort((a, b) => (a.date === b.date ? a.startedAt - b.startedAt : a.date < b.date ? -1 : 1))
     .map((s) => ({
+      id: s.id,
       date: s.date,
       sets: sets.filter((x) => x.sessionId === s.id && !x.warmup).sort((a, b) => a.order - b.order),
     }))

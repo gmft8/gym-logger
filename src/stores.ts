@@ -28,7 +28,7 @@ export async function save<T>(work: Promise<T>): Promise<{ ok: boolean; value?: 
 }
 
 // --- Rest timer: stores the end time, so it survives lock, reload and backgrounding
-export interface Rest { endsAt: number; label: string }
+export interface Rest { endsAt: number; label: string; saved?: string }
 const KEY = 'rest-timer'
 const readRest = (): Rest | null => {
   try {
@@ -68,8 +68,14 @@ export function beep(hz = 880, times = 3, length = 0.2) {
     osc.stop(t + length)
   }
 }
-export function startRest(seconds: number, label: string) {
-  if (seconds > 0) setRest({ endsAt: Date.now() + seconds * 1000, label })
+/** `saved` describes the set just logged, so a wrong number is noticed while resting. */
+export function startRest(seconds: number, label: string, saved?: string) {
+  if (seconds > 0) setRest({ endsAt: Date.now() + seconds * 1000, label, saved })
+}
+/** After an edit or delete the description may no longer be true. */
+export function forgetSaved() {
+  const r = restStore.get()
+  if (r?.saved) setRest({ ...r, saved: undefined })
 }
 
 // --- Interval timer: like the rest timer, it is worked out from its start time
